@@ -166,7 +166,6 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      {/* فونت Inter از Google CDN - فقط برای browser، نه build time */}
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />

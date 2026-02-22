@@ -265,14 +265,9 @@ interface Props {
 
 let intervalId: NodeJS.Timeout;
 
-/**
- * ✅ تسک ۲-۱: محاسبه pricescale بر اساس قیمت واقعی توکن
- * برای توکن‌هایی مثل 0.000000123 باید pricescale بزرگ باشه
- */
 function calculatePriceScale(ohlcvData: IOhlcvData[]): number {
   if (!ohlcvData || ohlcvData.length === 0) return 100000000;
 
-  // پیدا کردن کوچکترین قیمت غیر صفر
   const prices = ohlcvData
     .flatMap((bar) => [bar.open, bar.high, bar.low, bar.close])
     .filter((p) => p > 0);
@@ -281,22 +276,18 @@ function calculatePriceScale(ohlcvData: IOhlcvData[]): number {
 
   const minPrice = Math.min(...prices);
 
-  if (minPrice >= 1) return 100; // قیمت‌های بالای ۱ دلار
+  if (minPrice >= 1) return 100; 
   if (minPrice >= 0.01) return 10000;
   if (minPrice >= 0.0001) return 1000000;
   if (minPrice >= 0.000001) return 100000000;
   if (minPrice >= 0.00000001) return 10000000000;
   if (minPrice >= 0.0000000001) return 1000000000000;
 
-  // برای قیمت‌های خیلی کوچک
   const decimalPlaces = Math.abs(Math.floor(Math.log10(minPrice))) + 4;
   return Math.pow(10, Math.min(decimalPlaces, 16));
 }
 
-/**
- * ✅ تسک ۲-۱: فرمت‌دهی قیمت با صفرهای زیاد
- * مثال: 0.000001234 → 0.0₆1234
- */
+
 function formatPriceWithSubscript(price: number): string {
   if (price === 0) return "0";
   if (price >= 0.01) return price.toPrecision(6);
@@ -308,7 +299,6 @@ function formatPriceWithSubscript(price: number): string {
     const zeros = match[1].length;
     const significant = match[2].substring(0, 4);
     if (zeros >= 4) {
-      // نمایش با subscript
       const subscriptDigits: Record<string, string> = {
         "0": "₀", "1": "₁", "2": "₂", "3": "₃", "4": "₄",
         "5": "₅", "6": "₆", "7": "₇", "8": "₈", "9": "₉",
@@ -383,8 +373,8 @@ const MyTradingView = ({
               minmov: 1,
               session: "24x7",
               has_intraday: true,
-              has_daily: true,         // ✅ تسک ۲-۳: فعال کردن daily
-              has_weekly_and_monthly: true, // ✅ تسک ۲-۳
+              has_daily: true,         
+              has_weekly_and_monthly: true, 
               type: "crypto",
               supported_resolutions: [
                 "1",
@@ -399,11 +389,10 @@ const MyTradingView = ({
                 "1W",
                 "1M",
               ] as ResolutionString[],
-              pricescale: priceScale, // ✅ تسک ۲-۱: dynamic pricescale
+              pricescale: priceScale, 
               ticker: symbolName,
               listed_exchange: tokenExchange,
               format: "price",
-              // ✅ تسک ۲-۳: جلوگیری از gap در weekend
               data_status: "streaming",
             });
           }, 0);
@@ -411,8 +400,6 @@ const MyTradingView = ({
 
         getBars: (symbolInfo, resolution, periodParams, onResult, onError) => {
           try {
-            // ✅ تسک ۲-۳: periodParams.from و to به ثانیه هستن
-            // bar.time هم به ثانیه‌ست - نباید ضرب در 1000 بشه موقع مقایسه
             const filteredBars = ohlcvData
               .filter(
                 (bar) =>
@@ -420,7 +407,7 @@ const MyTradingView = ({
                   bar.time <= periodParams.to
               )
               .map((bar) => ({
-                time: bar.time * 1000, // ✅ فقط موقع پاس دادن به TradingView ضرب میکنیم
+                time: bar.time * 1000, 
                 open: bar.open,
                 high: bar.high,
                 low: bar.low,
@@ -508,12 +495,10 @@ const MyTradingView = ({
       debug: false,
       disabled_features: [
         "use_localstorage_for_settings",
-        // ✅ تسک ۲-۳: حذف gaps در weekend
         "remove_library_container_border",
       ],
       enabled_features: [
         "study_templates",
-        // ✅ تسک ۲-۳: نمایش پیوسته کندل‌ها
         "dont_show_boolean_study_arguments",
         "hide_last_na_study_output",
       ],
@@ -525,7 +510,6 @@ const MyTradingView = ({
       autosize: chartOptions.autosize,
       timezone: "Etc/UTC",
       theme: theme || "dark",
-      // ✅ تسک ۲-۱: custom price formatter
       custom_formatters: {
         priceFormatterFactory: (symbolInfo, minTick) => {
           return {
@@ -546,7 +530,6 @@ const MyTradingView = ({
     myWidget.current.onChartReady(() => {
       setChartIsReady(true);
 
-      // ✅ تسک ۲-۲: اضافه کردن دکمه Compare
       myWidget.current.headerReady().then(() => {
         const compareButton = myWidget.current.createButton();
         compareButton.setAttribute("title", "Compare with another token");
@@ -555,7 +538,6 @@ const MyTradingView = ({
         compareButton.style.cursor = "pointer";
 
         compareButton.addEventListener("click", () => {
-          // باز کردن built-in compare dialog تریدینگ‌ویو
           myWidget.current.activeChart().executeActionById("compareOrAdd");
         });
       });
