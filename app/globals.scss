@@ -108,6 +108,11 @@
   }
 }
 
+body, .font-inter {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 
+               Roboto, Oxygen, Ubuntu, sans-serif;
+}
+
 html,
 body {
   scroll-behavior: smooth;
