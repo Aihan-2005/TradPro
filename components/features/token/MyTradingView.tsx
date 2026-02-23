@@ -1,253 +1,20 @@
-// import { useEffect, useRef, useState } from "react";
-// import {
-//   ChartingLibraryWidgetOptions,
-//   IBasicDataFeed,
-//   IDatafeedQuotesApi,
-//   ResolutionString,
-//   widget as TradingViewWidget,
-// } from "@/public/static/charting_library";
-// import { IOhlcvData } from "@/types/datafeed.type";
-// import { usePathname } from "next/navigation";
-
-// interface Props {
-//   chartOptions: Partial<ChartingLibraryWidgetOptions>;
-//   ohlcvData: IOhlcvData[];
-//   className?: string;
-//   tokenDescription: string;
-//   tokenExchange: string;
-//   theme: "dark" | "light";
-//   customSymbols?: Array<{
-//     symbol: string;
-//     full_name: string;
-//     description: string;
-//   }>;
-// }
-
-// let intervalId: NodeJS.Timeout;
-
-// const MyTradingView = ({
-//   chartOptions,
-//   ohlcvData,
-//   theme,
-//   tokenDescription,
-//   tokenExchange,
-//   customSymbols = [],
-// }: Props) => {
-//   const chartContainerRef =
-//     useRef<HTMLDivElement>() as React.MutableRefObject<HTMLInputElement>;
-//   const [chartIsReady, setChartIsReady] = useState(false);
-//   const myWidget = useRef<any>();
-//   const pathname = usePathname();
-
-//   const dataFeed = (
-//     ohlcvData: IOhlcvData[],
-//     tokenDescription: string,
-//     tokenExchange: string
-//   ): IBasicDataFeed | (IBasicDataFeed & IDatafeedQuotesApi) => {
-//     return {
-//       onReady: (callback) => {
-//         setTimeout(
-//           () =>
-//             callback({
-//               supported_resolutions: [
-//                 "1S",
-//                 "10",
-//                 "15",
-//                 "30",
-//                 "60",
-//                 "240",
-//                 "480",
-//                 "720",
-//                 "1440",
-//                 "3D",
-//                 "W",
-//                 "M",
-//               ] as ResolutionString[],
-//               supports_marks: true,
-//               supports_timescale_marks: true,
-//               supports_time: true,
-//             }),
-//           0
-//         );
-//       },
-//       resolveSymbol: (symbolName, onSymbolResolvedCallback) => {
-//         setTimeout(() => {
-//           onSymbolResolvedCallback({
-//             name: symbolName,
-//             description: tokenDescription,
-//             exchange: tokenExchange,
-//             timezone: "Etc/UTC",
-//             minmov: 1,
-//             session: "24x7",
-//             has_intraday: true,
-//             type: "crypto",
-//             supported_resolutions: [
-//               "1S",
-//               "10",
-//               "15",
-//               "30",
-//               "60",
-//               "240",
-//               "480",
-//               "720",
-//               "1440",
-//               "3D",
-//               "W",
-//               "M",
-//             ] as ResolutionString[],
-//             pricescale: 100000000,
-//             ticker: symbolName,
-//             listed_exchange: "Listed exchange",
-//             format: "price",
-//           });
-//         }, 0);
-//       },
-//       getBars: (symbolInfo, resolution, periodParams, onResult, onError) => {
-//         setTimeout(() => {
-//           let bars = [];
-
-//           bars = ohlcvData
-//             .filter(
-//               (bar) =>
-//                 bar.time * 1000 >= periodParams.from * 1000 &&
-//                 bar.time * 1000 <= periodParams.to * 1000
-//             )
-//             .map((bar) => ({
-//               time: bar.time * 1000,
-//               open: bar.open,
-//               high: bar.high,
-//               low: bar.low,
-//               close: bar.close,
-//               volume: bar.volume,
-//             }));
-
-//           if (bars.length) {
-//             onResult(bars, { noData: false });
-//           } else {
-//             onResult([], { noData: true });
-//           }
-//         }, 50);
-//       },
-//       subscribeBars: (symbolInfo, resolution, onRealtimeCallback) => {
-//         intervalId = setInterval(() => {
-//           const latestBar = {
-//             time: ohlcvData[ohlcvData.length - 1].time * 1000,
-//             open: ohlcvData[ohlcvData.length - 1].open,
-//             high: ohlcvData[ohlcvData.length - 1].high,
-//             low: ohlcvData[ohlcvData.length - 1].low,
-//             close: ohlcvData[ohlcvData.length - 1].close,
-//             volume: ohlcvData[ohlcvData.length - 1].volume,
-//           };
-
-//           if (latestBar) {
-//             onRealtimeCallback(latestBar);
-//           }
-//         }, 10000);
-//       },
-//       unsubscribeBars: () => {
-//         clearInterval(intervalId);
-//       },
-//       searchSymbols: (
-//         userInput,
-//         exchange,
-//         symbolType,
-//         onResultReadyCallback
-//       ) => {
-//         const defaultSymbols = [
-//           {
-//             symbol: "TURBO",
-//             full_name: "TURBO / USD",
-//             description: "Turbo",
-//           },
-//         ];
-
-//         const symbols = [...defaultSymbols, ...customSymbols];
-
-//         const filteredSymbols = symbols
-//           .filter((symbol) =>
-//             symbol.full_name.toLowerCase().includes(userInput.toLowerCase())
-//           )
-//           .map((symbol) => ({
-//             ...symbol,
-//             exchange: tokenExchange,
-//             type: "crypto",
-//           }));
-
-//         onResultReadyCallback(filteredSymbols);
-//       },
-//     };
-//   };
-
-//   useEffect(() => {
-//     const widgetOptions: ChartingLibraryWidgetOptions = {
-//       symbol: chartOptions.symbol || "DefaultSymbol",
-//       datafeed: dataFeed(ohlcvData, tokenDescription, tokenExchange),
-//       interval:
-//         (chartOptions.interval as ResolutionString) ||
-//         ("4H" as ResolutionString),
-//       container: chartContainerRef.current,
-//       library_path: chartOptions.library_path,
-//       locale: "en",
-//       debug: true,
-//       disabled_features: ["use_localstorage_for_settings"],
-//       enabled_features: ["study_templates"],
-//       charts_storage_url: chartOptions.charts_storage_url,
-//       charts_storage_api_version: chartOptions.charts_storage_api_version,
-//       client_id: chartOptions.client_id,
-//       user_id: chartOptions.user_id,
-//       fullscreen: chartOptions.fullscreen,
-//       autosize: chartOptions.autosize,
-//       timezone: "Etc/UTC",
-//       theme: theme || "dark",
-//     };
-
-//     myWidget.current = new TradingViewWidget(widgetOptions);
-
-//     return () => {
-//       myWidget.current.remove();
-//     };
-//   }, [pathname]);
-
-//   useEffect(() => {
-//     if (myWidget.current) {
-//       myWidget.current.onChartReady(() => {
-//         setChartIsReady(true);
-//       });
-//     }
-//   }, [myWidget]);
-
-//   useEffect(() => {
-//     if (chartIsReady) myWidget.current.changeTheme(theme);
-//   }, [theme, chartIsReady]);
-
-//   useEffect(() => {
-//     if (chartIsReady) {
-//       myWidget.current._options.datafeed = dataFeed(
-//         ohlcvData,
-//         tokenDescription,
-//         tokenExchange
-//       );
-//       myWidget.current.activeChart().resetData();
-//     }
-//   }, [ohlcvData, tokenDescription, tokenExchange, chartIsReady]);
-
-//   return <div ref={chartContainerRef} className={"TVChartContainer"} />;
-// };
-
-// export default MyTradingView;
 
 
+"use client";
 
 import { useEffect, useRef, useState, useCallback } from "react";
 import {
   ChartingLibraryWidgetOptions,
   IBasicDataFeed,
-  IDatafeedQuotesApi,
+  LibrarySymbolInfo,
   ResolutionString,
+  ThemeName,
   widget as TradingViewWidget,
 } from "@/public/static/charting_library";
 import { IOhlcvData } from "@/types/datafeed.type";
+import { getDataFeed } from "@/services/http/token.http";
 import { usePathname } from "next/navigation";
+import CompareModal from "./CompareModal";
 
 interface Props {
   chartOptions: Partial<ChartingLibraryWidgetOptions>;
@@ -256,64 +23,113 @@ interface Props {
   tokenDescription: string;
   tokenExchange: string;
   theme: "dark" | "light";
-  customSymbols?: Array<{
-    symbol: string;
-    full_name: string;
-    description: string;
-  }>;
+  tokenAddress: string;
+  network: string;
 }
 
-let intervalId: NodeJS.Timeout;
-
-function calculatePriceScale(ohlcvData: IOhlcvData[]): number {
-  if (!ohlcvData || ohlcvData.length === 0) return 100000000;
-
-  const prices = ohlcvData
-    .flatMap((bar) => [bar.open, bar.high, bar.low, bar.close])
-    .filter((p) => p > 0);
-
-  if (prices.length === 0) return 100000000;
-
-  const minPrice = Math.min(...prices);
-
-  if (minPrice >= 1) return 100; 
-  if (minPrice >= 0.01) return 10000;
-  if (minPrice >= 0.0001) return 1000000;
-  if (minPrice >= 0.000001) return 100000000;
-  if (minPrice >= 0.00000001) return 10000000000;
-  if (minPrice >= 0.0000000001) return 1000000000000;
-
-  const decimalPlaces = Math.abs(Math.floor(Math.log10(minPrice))) + 4;
-  return Math.pow(10, Math.min(decimalPlaces, 16));
+export function encodeCompareSymbol(
+  network: string,
+  pairAddress: string,
+  name: string,
+  sym: string
+): string {
+  const payload = JSON.stringify({ network, pairAddress, name, sym });
+  const encoded = btoa(unescape(encodeURIComponent(payload)));
+  return `CMP_${encoded}`;
 }
 
-
-function formatPriceWithSubscript(price: number): string {
-  if (price === 0) return "0";
-  if (price >= 0.01) return price.toPrecision(6);
-
-  const priceStr = price.toFixed(20);
-  const match = priceStr.match(/^0\.(0+)([1-9]\d*)/);
-
-  if (match) {
-    const zeros = match[1].length;
-    const significant = match[2].substring(0, 4);
-    if (zeros >= 4) {
-      const subscriptDigits: Record<string, string> = {
-        "0": "₀", "1": "₁", "2": "₂", "3": "₃", "4": "₄",
-        "5": "₅", "6": "₆", "7": "₇", "8": "₈", "9": "₉",
-      };
-      const subscriptZeros = zeros
-        .toString()
-        .split("")
-        .map((d) => subscriptDigits[d])
-        .join("");
-      return `0.0${subscriptZeros}${significant}`;
-    }
+export function decodeCompareSymbol(ticker: string): {
+  network: string;
+  pairAddress: string;
+  name: string;
+  symbol: string;
+} | null {
+  if (!ticker || !ticker.startsWith("CMP_")) return null;
+  try {
+    const encoded = ticker.slice(4);
+    const payload = decodeURIComponent(escape(atob(encoded)));
+    const parsed = JSON.parse(payload);
+    return {
+      network: parsed.network,
+      pairAddress: parsed.pairAddress,
+      name: parsed.name,
+      symbol: parsed.sym,
+    };
+  } catch (e) {
+    console.warn("[decodeCompareSymbol] decode failed:", ticker, e);
+    return null;
   }
-
-  return price.toPrecision(4);
 }
+
+const RESOLUTION_MAP: Record<string, { timeframe: string; aggregate: number }> =
+  {
+    "1":    { timeframe: "minute", aggregate: 1  },
+    "5":    { timeframe: "minute", aggregate: 5  },
+    "10":   { timeframe: "minute", aggregate: 10 },
+    "15":   { timeframe: "minute", aggregate: 15 },
+    "30":   { timeframe: "minute", aggregate: 30 },
+    "60":   { timeframe: "hour",   aggregate: 1  },
+    "240":  { timeframe: "hour",   aggregate: 4  },
+    "480":  { timeframe: "hour",   aggregate: 8  },
+    "720":  { timeframe: "hour",   aggregate: 12 },
+    "1440": { timeframe: "day",    aggregate: 1  },
+    D:      { timeframe: "day",    aggregate: 1  },
+    "3D":   { timeframe: "day",    aggregate: 3  },
+    W:      { timeframe: "week",   aggregate: 1  },
+    M:      { timeframe: "month",  aggregate: 1  },
+  };
+
+export function formatPrice(price: number): string {
+  if (price === 0) return "0";
+  const abs = Math.abs(price);
+  if (abs >= 1000) return price.toLocaleString("en-US", { maximumFractionDigits: 2 });
+  if (abs >= 1)         return price.toFixed(2);
+  if (abs >= 0.01)      return price.toFixed(4);
+  if (abs >= 0.0001)    return price.toFixed(6);
+  if (abs >= 0.000001)  return price.toFixed(8);
+  const str = abs.toFixed(20);
+  const match = str.match(/^0\.(0+)/);
+  const leadingZeros = match ? match[1].length : 0;
+  return price.toFixed(Math.min(leadingZeros + 4, 20));
+}
+
+export function getPriceScale(price: number): number {
+  if (!price || price === 0) return 100;
+  const abs = Math.abs(price);
+  if (abs >= 1)         return 100;
+  if (abs >= 0.01)      return 10_000;
+  if (abs >= 0.0001)    return 1_000_000;
+  if (abs >= 0.000001)  return 100_000_000;
+  const str = abs.toFixed(20);
+  const match = str.match(/^0\.(0+)/);
+  const leadingZeros = match ? match[1].length : 0;
+  return Math.pow(10, leadingZeros + 4);
+}
+
+const SUPPORTED_RESOLUTIONS = [
+  "1","5","10","15","30",
+  "60","240","480","720","1440",
+  "D","3D","W","M",
+] as ResolutionString[];
+
+function baseSymbolInfo(): Partial<LibrarySymbolInfo> {
+  return {
+    session: "24x7",
+    timezone: "Etc/UTC",
+    minmov: 1,
+    has_intraday: true,
+    has_daily: true,
+    has_weekly_and_monthly: true,
+    has_empty_bars: false,
+    supported_resolutions: SUPPORTED_RESOLUTIONS,
+    volume_precision: 2,
+    format: "price",
+    type: "crypto",
+    data_status: "endofday",
+  };
+}
+
+let globalIntervalId: ReturnType<typeof setInterval> | null = null;
 
 const MyTradingView = ({
   chartOptions,
@@ -321,254 +137,356 @@ const MyTradingView = ({
   theme,
   tokenDescription,
   tokenExchange,
-  customSymbols = [],
 }: Props) => {
-  const chartContainerRef =
-    useRef<HTMLDivElement>() as React.MutableRefObject<HTMLInputElement>;
+  const chartContainerRef = useRef<HTMLDivElement>(null);
   const [chartIsReady, setChartIsReady] = useState(false);
-  const myWidget = useRef<any>();
+  const [isCompareModalOpen, setIsCompareModalOpen] = useState(false);
+
+  const ohlcvDataRef = useRef<IOhlcvData[]>(ohlcvData);
+  const myWidget = useRef<InstanceType<typeof TradingViewWidget> | null>(null);
   const pathname = usePathname();
 
-  const dataFeed = useCallback(
-    (
-      ohlcvData: IOhlcvData[],
-      tokenDescription: string,
-      tokenExchange: string
-    ): IBasicDataFeed | (IBasicDataFeed & IDatafeedQuotesApi) => {
-      const priceScale = calculatePriceScale(ohlcvData);
+  useEffect(() => {
+    ohlcvDataRef.current = ohlcvData;
+  }, [ohlcvData]);
 
-      return {
-        onReady: (callback) => {
-          setTimeout(
-            () =>
-              callback({
-                supported_resolutions: [
-                  "1",
-                  "5",
-                  "15",
-                  "30",
-                  "60",
-                  "240",
-                  "720",
-                  "1D",
-                  "3D",
-                  "1W",
-                  "1M",
-                ] as ResolutionString[],
-                supports_marks: true,
-                supports_timescale_marks: true,
-                supports_time: true,
-              }),
-            0
-          );
-        },
+  const buildDataFeed = useCallback((): IBasicDataFeed => {
+    return {
 
-        resolveSymbol: (symbolName, onSymbolResolvedCallback) => {
-          setTimeout(() => {
-            onSymbolResolvedCallback({
-              name: symbolName,
-              description: tokenDescription,
-              exchange: tokenExchange,
-              timezone: "Etc/UTC",
-              minmov: 1,
-              session: "24x7",
-              has_intraday: true,
-              has_daily: true,         
-              has_weekly_and_monthly: true, 
-              type: "crypto",
-              supported_resolutions: [
-                "1",
-                "5",
-                "15",
-                "30",
-                "60",
-                "240",
-                "720",
-                "1D",
-                "3D",
-                "1W",
-                "1M",
-              ] as ResolutionString[],
-              pricescale: priceScale, 
-              ticker: symbolName,
-              listed_exchange: tokenExchange,
-              format: "price",
-              data_status: "streaming",
-            });
-          }, 0);
-        },
+      onReady: (callback) => {
+        setTimeout(() =>
+          callback({
+            supported_resolutions: SUPPORTED_RESOLUTIONS,
+            supports_marks: false,
+            supports_timescale_marks: false,
+            supports_time: true,
+            exchanges: [],
+            symbols_types: [],
+          }),
+        0);
+      },
 
-        getBars: (symbolInfo, resolution, periodParams, onResult, onError) => {
-          try {
-            const filteredBars = ohlcvData
-              .filter(
-                (bar) =>
-                  bar.time >= periodParams.from &&
-                  bar.time <= periodParams.to
-              )
-              .map((bar) => ({
-                time: bar.time * 1000, 
-                open: bar.open,
-                high: bar.high,
-                low: bar.low,
-                close: bar.close,
-                volume: bar.volume,
-              }));
+      searchSymbols: (userInput, _exchange, _symbolType, onResult) => {
+        if (userInput && userInput.startsWith("CMP_")) {
+          onResult([{
+            symbol: userInput,
+            full_name: userInput,
+            description: "Compare Token",
+            exchange: "CRYPTO",
+            ticker: userInput,
+            type: "crypto",
+          }]);
+        } else {
+          onResult([]);
+        }
+      },
 
-            if (filteredBars.length > 0) {
-              onResult(filteredBars, { noData: false });
-            } else {
-              onResult([], { noData: true });
-            }
-          } catch (err) {
-            onError(String(err));
+      resolveSymbol: (symbolName, onResolved, onError) => {
+        try {
+          const decoded = decodeCompareSymbol(symbolName);
+          const currentData = ohlcvDataRef.current;
+          const firstValidPrice =
+            currentData.find((d) => d.close > 0)?.close ?? 1;
+
+          if (decoded) {
+            console.log("[resolveSymbol] Compare token:", decoded);
+            setTimeout(() => {
+              onResolved({
+                ...baseSymbolInfo(),
+                ticker: symbolName,
+                name: decoded.symbol,
+                description: decoded.name,
+                exchange: decoded.network.toUpperCase(),
+                listed_exchange: decoded.network.toUpperCase(),
+                pricescale: 100,
+              } as LibrarySymbolInfo);
+            }, 0);
+
+          } else {
+            const ps = getPriceScale(firstValidPrice);
+            console.log("[resolveSymbol] Main token, pricescale:", ps);
+            setTimeout(() => {
+              onResolved({
+                ...baseSymbolInfo(),
+                ticker: symbolName,
+                name: symbolName,
+                description: tokenDescription,
+                exchange: tokenExchange,
+                listed_exchange: tokenExchange,
+                pricescale: ps,
+              } as LibrarySymbolInfo);
+            }, 0);
           }
-        },
+        } catch (e) {
+          console.error("[resolveSymbol error]", e);
+          onError(String(e));
+        }
+      },
 
-        subscribeBars: (symbolInfo, resolution, onRealtimeCallback) => {
-          intervalId = setInterval(() => {
-            if (!ohlcvData || ohlcvData.length === 0) return;
+      getBars: async (symbolInfo, resolution, periodParams, onResult, onError) => {
+        try {
+          const ticker: string = symbolInfo.ticker ?? symbolInfo.name ?? "";
+          const decoded = decodeCompareSymbol(ticker);
 
-            const lastBar = ohlcvData[ohlcvData.length - 1];
-            if (!lastBar) return;
+          if (decoded) {
+            console.log("[getBars] Compare:", decoded.network, decoded.pairAddress, resolution);
+            const apiConf = RESOLUTION_MAP[resolution] ?? { timeframe: "day", aggregate: 1 };
 
-            const latestBar = {
-              time: lastBar.time * 1000,
-              open: lastBar.open,
-              high: lastBar.high,
-              low: lastBar.low,
-              close: lastBar.close,
-              volume: lastBar.volume,
-            };
+            const res = await getDataFeed({
+              params: {
+                network: decoded.network,
+                contractAddress: decoded.pairAddress,
+                timeframe: apiConf.timeframe,
+                aggregate: apiConf.aggregate,
+                before_timestamp: periodParams.to,
+              },
+            });
 
-            onRealtimeCallback(latestBar);
-          }, 10000);
-        },
+            const list: number[][] = res?.data?.attributes?.ohlcv_list ?? [];
+            console.log("[getBars] Compare API returned", list.length, "bars");
 
-        unsubscribeBars: () => {
-          clearInterval(intervalId);
-        },
+            if (list.length === 0) {
+              onResult([], { noData: true });
+              return;
+            }
 
-        searchSymbols: (
-          userInput,
-          exchange,
-          symbolType,
-          onResultReadyCallback
-        ) => {
-          const defaultSymbols = [
-            {
-              symbol: "TURBO",
-              full_name: "TURBO / USD",
-              description: "Turbo",
-            },
-          ];
+            const bars = list
+              .map(([ts, o, h, l, c, v]) => ({
+                time:   ts * 1000,
+                open:   o ?? 0,
+                high:   h ?? 0,
+                low:    l ?? 0,
+                close:  c ?? 0,
+                volume: v ?? 0,
+              }))
+              .filter((b) => b.open > 0)
+              .sort((a, b) => a.time - b.time);
 
-          const symbols = [...defaultSymbols, ...customSymbols];
+            onResult(bars, { noData: bars.length === 0 });
+            return;
+          }
 
-          const filteredSymbols = symbols
-            .filter((symbol) =>
-              symbol.full_name.toLowerCase().includes(userInput.toLowerCase())
-            )
-            .map((symbol) => ({
-              ...symbol,
-              exchange: tokenExchange,
-              type: "crypto",
-            }));
+          const currentData = ohlcvDataRef.current;
+          const fromMs = periodParams.from * 1000;
+          const toMs   = periodParams.to   * 1000;
 
-          onResultReadyCallback(filteredSymbols);
-        },
-      };
-    },
-    []
-  );
+          const bars = currentData
+            .filter((bar) => {
+              const t = bar.time * 1000;
+              return t >= fromMs && t <= toMs && bar.open > 0;
+            })
+            .map((bar) => ({
+              time:   bar.time * 1000,
+              open:   bar.open,
+              high:   bar.high,
+              low:    bar.low,
+              close:  bar.close,
+              volume: bar.volume ?? 0,
+            }))
+            .sort((a, b) => a.time - b.time);
+
+          console.log(
+            "[getBars] Main bars:", bars.length,
+            "from", new Date(fromMs).toISOString(),
+            "to",   new Date(toMs).toISOString()
+          );
+          onResult(bars, { noData: bars.length === 0 });
+
+        } catch (e) {
+          console.error("[getBars error]", e);
+          onError(String(e));
+        }
+      },
+
+      subscribeBars: (_symbolInfo, _resolution, onRealtimeCallback) => {
+        if (globalIntervalId) clearInterval(globalIntervalId);
+
+        globalIntervalId = setInterval(() => {
+          const currentData = ohlcvDataRef.current;
+          if (!currentData.length) return;
+          const last = currentData[currentData.length - 1];
+          if (last) {
+            onRealtimeCallback({
+              time:   last.time * 1000,
+              open:   last.open,
+              high:   last.high,
+              low:    last.low,
+              close:  last.close,
+              volume: last.volume ?? 0,
+            });
+          }
+        }, 15_000);
+      },
+
+      unsubscribeBars: () => {
+        if (globalIntervalId) {
+          clearInterval(globalIntervalId);
+          globalIntervalId = null;
+        }
+      },
+    };
+  }, [tokenDescription, tokenExchange]);
 
   useEffect(() => {
+    if (!chartContainerRef.current) return;
+    if (typeof window === "undefined") return;
+
     const widgetOptions: ChartingLibraryWidgetOptions = {
-      symbol: chartOptions.symbol || "DefaultSymbol",
-      datafeed: dataFeed(ohlcvData, tokenDescription, tokenExchange),
-      interval:
-        (chartOptions.interval as ResolutionString) ||
-        ("240" as ResolutionString),
+      symbol: chartOptions.symbol || "TOKEN/USD",
+      datafeed: buildDataFeed(),
+      interval: (chartOptions.interval as ResolutionString) || ("240" as ResolutionString),
       container: chartContainerRef.current,
-      library_path: chartOptions.library_path,
+      library_path: chartOptions.library_path ?? "/static/charting_library/",
       locale: "en",
-      debug: false,
+      debug: true,
+
       disabled_features: [
         "use_localstorage_for_settings",
-        "remove_library_container_border",
+        "header_saveload",
+        "header_undo_redo",
+        "header_screenshot",
+        "header_compare",
+        "display_market_status",
       ],
       enabled_features: [
         "study_templates",
-        "dont_show_boolean_study_arguments",
-        "hide_last_na_study_output",
+        "compare_symbol",
+        "remove_library_container_border",
       ],
-      charts_storage_url: chartOptions.charts_storage_url,
-      charts_storage_api_version: chartOptions.charts_storage_api_version,
-      client_id: chartOptions.client_id,
-      user_id: chartOptions.user_id,
-      fullscreen: chartOptions.fullscreen,
-      autosize: chartOptions.autosize,
+
+      fullscreen: chartOptions.fullscreen ?? false,
+      autosize: chartOptions.autosize ?? true,
       timezone: "Etc/UTC",
-      theme: theme || "dark",
-      custom_formatters: {
-        priceFormatterFactory: (symbolInfo, minTick) => {
-          return {
-            format: (price: number, signPositive?: boolean): string => {
-              if (price === null || price === undefined || isNaN(price)) {
-                return "N/A";
-              }
-              const sign = signPositive && price > 0 ? "+" : "";
-              return `${sign}${formatPriceWithSubscript(price)}`;
-            },
-          };
-        },
+
+      theme: (theme === "dark" ? "dark" : "light") as ThemeName,
+
+      time_frames: chartOptions.time_frames,
+
+      overrides: {
+        "paneProperties.background":
+          theme === "dark" ? "#0d0d1a" : "#ffffff",
+        "paneProperties.backgroundType": "solid",
       },
-    };
+
+      custom_formatters: {
+        priceFormatterFactory: (
+          _symbolInfo: LibrarySymbolInfo | null,
+          _minTick: number
+        ) => ({
+          format: (price: number): string => formatPrice(price),
+        }),
+      },
+    } as unknown as ChartingLibraryWidgetOptions;
 
     myWidget.current = new TradingViewWidget(widgetOptions);
 
     myWidget.current.onChartReady(() => {
+      console.log("Chart is ready");
       setChartIsReady(true);
-
-      myWidget.current.headerReady().then(() => {
-        const compareButton = myWidget.current.createButton();
-        compareButton.setAttribute("title", "Compare with another token");
-        compareButton.classList.add("apply-common-tooltip");
-        compareButton.innerHTML = "⚖ Compare";
-        compareButton.style.cursor = "pointer";
-
-        compareButton.addEventListener("click", () => {
-          myWidget.current.activeChart().executeActionById("compareOrAdd");
-        });
-      });
     });
 
     return () => {
-      if (myWidget.current) {
-        myWidget.current.remove();
-      }
-      clearInterval(intervalId);
+      if (globalIntervalId) { clearInterval(globalIntervalId); globalIntervalId = null; }
+      try { myWidget.current?.remove(); } catch (_) {}
+      myWidget.current = null;
+      setChartIsReady(false);
     };
   }, [pathname]);
 
   useEffect(() => {
-    if (chartIsReady && myWidget.current) {
-      myWidget.current.changeTheme(theme);
-    }
+    if (!chartIsReady || !myWidget.current) return;
+    try {
+      myWidget.current.changeTheme(
+        (theme === "dark" ? "dark" : "light") as ThemeName
+      );
+      myWidget.current.applyOverrides({
+        "paneProperties.background": theme === "dark" ? "#0d0d1a" : "#ffffff",
+      });
+    } catch (e) { console.warn("[theme change error]", e); }
   }, [theme, chartIsReady]);
 
   useEffect(() => {
-    if (chartIsReady && myWidget.current) {
-      myWidget.current._options.datafeed = dataFeed(
-        ohlcvData,
-        tokenDescription,
-        tokenExchange
-      );
+    if (!chartIsReady || !myWidget.current) return;
+    try {
       myWidget.current.activeChart().resetData();
-    }
-  }, [ohlcvData, tokenDescription, tokenExchange, chartIsReady]);
+    } catch (e) { console.warn("[resetData error]", e); }
+  }, [ohlcvData, chartIsReady]);
 
-  return <div ref={chartContainerRef} className={"TVChartContainer"} />;
+  const handleCompareSelect = useCallback(
+    (network: string, pairAddress: string, name: string, sym: string) => {
+      if (!chartIsReady || !myWidget.current) return;
+
+      try {
+        const symbolId = encodeCompareSymbol(network, pairAddress, name, sym);
+        console.log("[handleCompareSelect] Adding compare:", symbolId);
+
+        const chart = myWidget.current.activeChart();
+
+        if (typeof (chart as any).compareSymbol === "function") {
+          (chart as any).compareSymbol(symbolId, { chartType: "line" });
+          console.log(" Used compareSymbol()");
+        } else if (typeof chart.createStudy === "function") {
+          chart.createStudy(
+            "Compare",
+            false,
+            false,
+            { symbol: symbolId },
+            { "Plot.color": "#2962FF" }
+          );
+          console.log(" Used createStudy('Compare')");
+        } else {
+          console.error(" Neither compareSymbol nor createStudy available");
+        }
+
+      } catch (e) {
+        console.error("[handleCompareSelect error]", e);
+      }
+    },
+    [chartIsReady]
+  );
+
+  return (
+    <div className="relative w-full h-full flex flex-col">
+
+      <div className="absolute top-2 right-2 z-10">
+        <button
+          onClick={() => setIsCompareModalOpen(true)}
+          disabled={!chartIsReady}
+          className={[
+            "flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium transition-all",
+            chartIsReady
+              ? "bg-blue-600 hover:bg-blue-500 text-white cursor-pointer shadow-lg"
+              : "bg-zinc-800 text-zinc-500 cursor-not-allowed",
+          ].join(" ")}
+          aria-label="Compare token"
+        >
+          <svg
+            width="13"
+            height="13"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={2.5}
+          >
+            <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
+          </svg>
+          {chartIsReady ? "Compare" : "Loading…"}
+        </button>
+      </div>
+
+      <div
+        ref={chartContainerRef}
+        className="TVChartContainer w-full h-full"
+        style={{ minHeight: 500 }}
+      />
+
+      <CompareModal
+        isOpen={isCompareModalOpen}
+        onClose={() => setIsCompareModalOpen(false)}
+        onSelect={handleCompareSelect}
+      />
+    </div>
+  );
 };
 
 export default MyTradingView;

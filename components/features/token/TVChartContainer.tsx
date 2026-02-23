@@ -16,7 +16,6 @@ export const TVChartContainer = (
   useEffect(() => {
     const widgetOptions: ChartingLibraryWidgetOptions = {
       symbol: props.symbol,
-      // BEWARE: no trailing slash is expected in feed URL
       datafeed: new (window as any).Datafeeds.UDFCompatibleDatafeed(
         "https://demo_feed.tradingview.com",
         undefined,

@@ -1,7 +1,8 @@
+
+
 "use client";
-import Script from "next/script";
-import { useEffect, useMemo, useState } from "react";
-import { useTheme } from "next-themes";
+
+import { useState, useMemo } from "react";
 import {
   ChartingLibraryWidgetOptions,
   ResolutionString,
@@ -9,61 +10,32 @@ import {
 import { IDatafeed, IOhlcvData } from "@/types/datafeed.type";
 import { getDataFeed } from "@/services/http/token.http";
 import { useQuery } from "@tanstack/react-query";
-import MyTradingView from "./MyTradingView";
-import dynamic from "next/dynamic";
 import { Skeleton } from "@/components/ui/skeleton";
+import dynamic from "next/dynamic";
+import Script from "next/script";
 
-const TVChartContainer = dynamic(
-  () => import("./TVChartContainer").then((mod) => mod.TVChartContainer),
-  { ssr: false }
-);
+const MyTradingView = dynamic(() => import("./MyTradingView"), {
+  ssr: false,
+  loading: () => <Skeleton className="w-full h-[600px]" />,
+});
 
 const defaultWidgetProps: Partial<ChartingLibraryWidgetOptions> = {
-  interval: "4H" as ResolutionString,
+  interval: "240" as ResolutionString,
   library_path: "/static/charting_library/",
   locale: "en",
-  charts_storage_url: "https://saveload.tradingview.com",
-  charts_storage_api_version: "1.1",
-  client_id: "tradingview.com",
-  user_id: "public_user_id",
   fullscreen: false,
   autosize: true,
-  debug: true,
   time_frames: [
-    {
-      text: "10m",
-      resolution: "10" as ResolutionString,
-      description: "10 Minutes",
-    },
-    {
-      text: "15m",
-      resolution: "15" as ResolutionString,
-      description: "15 Minutes",
-    },
-    {
-      text: "30m",
-      resolution: "30" as ResolutionString,
-      description: "30 Minutes",
-    },
-    { text: "1H", resolution: "60" as ResolutionString, description: "1 Hour" },
-    {
-      text: "4H",
-      resolution: "240" as ResolutionString,
-      description: "4 Hours",
-    },
-    {
-      text: "8H",
-      resolution: "480" as ResolutionString,
-      description: "8 Hours",
-    },
-    {
-      text: "12H",
-      resolution: "720" as ResolutionString,
-      description: "12 Hours",
-    },
-    { text: "D", resolution: "D" as ResolutionString, description: "1 Day" },
-    { text: "3D", resolution: "3D" as ResolutionString, description: "3 Day" },
-    { text: "W", resolution: "W" as ResolutionString, description: "1 Week" },
+    { text: "5m",  resolution: "5"   as ResolutionString, description: "5 Minutes"  },
+    { text: "15m", resolution: "15"  as ResolutionString, description: "15 Minutes" },
+    { text: "30m", resolution: "30"  as ResolutionString, description: "30 Minutes" },
+    { text: "1H",  resolution: "60"  as ResolutionString, description: "1 Hour"     },
+    { text: "4H",  resolution: "240" as ResolutionString, description: "4 Hours"    },
+    { text: "8H",  resolution: "480" as ResolutionString, description: "8 Hours"    },
+    { text: "12H", resolution: "720" as ResolutionString, description: "12 Hours"   },
+    { text: "1D",  resolution: "D"   as ResolutionString, description: "1 Day"      },
+    { text: "3D",  resolution: "3D"  as ResolutionString, description: "3 Days"     },
+    { text: "1W",  resolution: "W"   as ResolutionString, description: "1 Week"     },
   ],
 };
 
@@ -75,6 +47,44 @@ interface Props {
   tokenExchange: string;
 }
 
+
+function parseOhlcvList(data: IDatafeed | undefined): IOhlcvData[] {
+  if (!data?.data?.attributes?.ohlcv_list) return [];
+
+  return data.data.attributes.ohlcv_list
+    .filter(
+      (item) =>
+        Array.isArray(item) &&
+        item.length >= 5 &&
+        item[0] > 0 &&
+        item[1] > 0  
+    )
+    .map((item) => ({
+      time:   item[0],       
+      open:   item[1],
+      high:   item[2],
+      low:    item[3],
+      close:  item[4],
+      volume: item[5] ?? 0,
+    }))
+    .sort((a, b) => a.time - b.time);
+}
+
+
+function mergeOhlcvData(
+  minuteData: IOhlcvData[],
+  hourData: IOhlcvData[],
+  dayData: IOhlcvData[]
+): IOhlcvData[] {
+  const dataMap = new Map<number, IOhlcvData>();
+
+  dayData.forEach((bar)    => dataMap.set(bar.time, bar));
+  hourData.forEach((bar)   => dataMap.set(bar.time, bar));
+  minuteData.forEach((bar) => dataMap.set(bar.time, bar));
+
+  return Array.from(dataMap.values()).sort((a, b) => a.time - b.time);
+}
+
 export default function Chart({
   tokenAddress,
   network,
@@ -84,162 +94,127 @@ export default function Chart({
 }: Props) {
   const [isScriptReady, setIsScriptReady] = useState(false);
 
-  const fetchData = async (
-    timeframe: string,
-    aggregate: number
-  ): Promise<IDatafeed> => {
-    return await getDataFeed({
-      params: {
-        contractAddress: tokenAddress,
-        network: network,
-        timeframe,
-        aggregate,
-      },
-    });
-  };
+  const {
+    data: minuteDatafeed,
+    isSuccess: isMinuteSuccess,
+  } = useQuery<IDatafeed>({
+    queryKey: ["ohlcvData", "minute", tokenAddress, network],
+    queryFn: () =>
+      getDataFeed({
+        params: {
+          contractAddress: tokenAddress,
+          network,
+          timeframe: "minute",
+          aggregate: 5,
+        },
+      }),
+    staleTime: 60_000,
+    enabled: !!tokenAddress && !!network,
+  });
 
-  const { data: minuteDatafeed, isSuccess: isMinuteDataSuccess } =
-    useQuery<IDatafeed>({
-      queryKey: ["ohlcvData", "minute", tokenAddress],
-      queryFn: () => fetchData("minute", 5),
-    });
+  const {
+    data: hourDatafeed,
+    isSuccess: isHourSuccess,
+  } = useQuery<IDatafeed>({
+    queryKey: ["ohlcvData", "hour", tokenAddress, network],
+    queryFn: () =>
+      getDataFeed({
+        params: {
+          contractAddress: tokenAddress,
+          network,
+          timeframe: "hour",
+          aggregate: 1,
+        },
+      }),
+    staleTime: 60_000,
+    enabled: !!tokenAddress && !!network,
+  });
 
-  const { data: hourDatafeed, isSuccess: isHourDataSuccess } =
-    useQuery<IDatafeed>({
-      queryKey: ["ohlcvData", "hour", tokenAddress],
-      queryFn: () => fetchData("hour", 1),
-    });
+  const {
+    data: dayDatafeed,
+    isSuccess: isDaySuccess,
+  } = useQuery<IDatafeed>({
+    queryKey: ["ohlcvData", "day", tokenAddress, network],
+    queryFn: () =>
+      getDataFeed({
+        params: {
+          contractAddress: tokenAddress,
+          network,
+          timeframe: "day",
+          aggregate: 1,
+        },
+      }),
+    staleTime: 60_000,
+    enabled: !!tokenAddress && !!network,
+  });
 
-  const { data: dayDatafeed, isSuccess: isDayDataSuccess } =
-    useQuery<IDatafeed>({
-      queryKey: ["ohlcvData", "day", tokenAddress],
-      queryFn: () => fetchData("day", 1),
-    });
+  const ohlcvData = useMemo<IOhlcvData[]>(() => {
+    if (!isMinuteSuccess) return [];
 
-  const getOhlcvData = (data: IDatafeed): IOhlcvData[] => {
-    if (!data.data) return [];
-    return data.data.attributes.ohlcv_list
-      .map((item) => ({
-        time: item[0],
-        open: item[1],
-        high: item[2],
-        low: item[3],
-        close: item[4],
-        volume: item[5],
-      }))
-      .sort((a, b) => a.time - b.time);
-  };
+    const minute = parseOhlcvList(minuteDatafeed);
+    const hour   = isHourSuccess ? parseOhlcvList(hourDatafeed)  : [];
+    const day    = isDaySuccess  ? parseOhlcvList(dayDatafeed)   : [];
 
-  const mergeData = (
-    minuteData: IOhlcvData[],
-    hourData: IOhlcvData[],
-    dayData: IOhlcvData[]
-  ): IOhlcvData[] => {
-    const mergedData: IOhlcvData[] = [];
-    let i = 0,
-      j = 0,
-      k = 0;
+    return mergeOhlcvData(minute, hour, day);
+  }, [
+    isMinuteSuccess,
+    isHourSuccess,
+    isDaySuccess,
+    minuteDatafeed,
+    hourDatafeed,
+    dayDatafeed,
+  ]);
 
-    while (i < minuteData.length || j < hourData.length || k < dayData.length) {
-      const minuteTime = i < minuteData.length ? minuteData[i].time : Infinity;
-      const hourTime = j < hourData.length ? hourData[j].time : Infinity;
-      const dayTime = k < dayData.length ? dayData[k].time : Infinity;
+  const symbolName = useMemo(() => {
+    const meta = minuteDatafeed?.meta;
+    if (!meta) return "TOKEN/USD";
 
-      const minTime = Math.min(minuteTime, hourTime, dayTime);
+    const basePart  = meta.base?.symbol  || meta.base?.name  || "TOKEN";
+    const quotePart = meta.quote?.symbol || meta.quote?.name || "USD";
 
-      if (
-        minuteTime === minTime &&
-        hourTime === minTime &&
-        dayTime === minTime
-      ) {
-        mergedData.push(dayData[k]); // Prefer dayData when all match
-        i++;
-        j++;
-        k++;
-      } else if (hourTime === minTime && minuteTime === minTime) {
-        mergedData.push(hourData[j]); // Prefer hourData over minuteData
-        i++;
-        j++;
-      } else if (dayTime === minTime && hourTime === minTime) {
-        mergedData.push(dayData[k]); // Prefer dayData over hourData
-        j++;
-        k++;
-      } else if (dayTime === minTime) {
-        mergedData.push(dayData[k]);
-        k++;
-      } else if (hourTime === minTime) {
-        mergedData.push(hourData[j]);
-        j++;
-      } else if (minuteTime === minTime) {
-        mergedData.push(minuteData[i]);
-        i++;
-      }
-    }
+    return `${basePart}/${quotePart}`;
+  }, [minuteDatafeed]);
 
-    return mergedData;
-  };
-
-  const isSuccess = useMemo(
-    () => isMinuteDataSuccess && isHourDataSuccess && isDayDataSuccess,
-    [isMinuteDataSuccess, isHourDataSuccess, isDayDataSuccess]
+  const chartOptions = useMemo<Partial<ChartingLibraryWidgetOptions>>(
+    () => ({
+      ...defaultWidgetProps,
+      symbol: symbolName,
+    }),
+    [symbolName]
   );
 
-  const [ohlcvData, setOhlcvData] = useState<any>([]);
-  useEffect(() => {
-    console.log("triggered | data changed");
-    // Define the resolutions that should use only the daily data
-    const dailyResolutions = ["1440", "D", "3D", "W", "M"];
-    // Provide a fallback value in case defaultWidgetProps.interval is undefined.
-    const currentInterval = defaultWidgetProps.interval || "4H";
-
-    if (dailyResolutions.includes(currentInterval)) {
-      // For daily or higher resolutions, use only the day data from the API
-      setOhlcvData(isSuccess ? getOhlcvData(dayDatafeed!) : []);
-    } else {
-      // For lower resolutions, merge minute, hour, and day data
-      setOhlcvData(
-        isSuccess
-          ? mergeData(
-              getOhlcvData(minuteDatafeed!),
-              getOhlcvData(hourDatafeed!),
-              getOhlcvData(dayDatafeed!)
-            )
-          : []
-      );
-    }
-  }, [minuteDatafeed, hourDatafeed, dayDatafeed, isSuccess]);
-
-  const { theme } = useTheme();
+  const isDataReady    = isMinuteSuccess && ohlcvData.length > 0;
+  const shouldShowChart = isDataReady && isScriptReady;
 
   return (
-    <>
+    <div className={className}>
       <Script
-        src="/static/datafeeds/udf/dist/bundle.js"
+        src="/static/charting_library/charting_library.standalone.js"
         strategy="lazyOnload"
-        onLoad={() => console.log("chart script loaded")}
         onReady={() => {
+          console.log(" charting_library.standalone.js loaded");
           setIsScriptReady(true);
         }}
+        onError={() => {
+          console.error("Failed to load charting_library.standalone.js");
+        }}
       />
-      {isSuccess && ohlcvData.length > 0 ? (
+
+      {shouldShowChart ? (
         <div className="h-full w-full my-6 md:my-7">
           <MyTradingView
-            chartOptions={{
-              ...defaultWidgetProps,
-              symbol:
-                minuteDatafeed!.meta.base.name +
-                "/" +
-                minuteDatafeed!.meta.quote.symbol,
-            }}
+            chartOptions={chartOptions}
             ohlcvData={ohlcvData}
-            theme={theme === "dark" ? "dark" : "light"}
+            theme="dark"
             tokenExchange={tokenExchange}
             tokenDescription={tokenDescription}
+            tokenAddress={tokenAddress}
+            network={network}
           />
         </div>
       ) : (
         <Skeleton className="w-full h-[600px]" />
       )}
-    </>
+    </div>
   );
 }
